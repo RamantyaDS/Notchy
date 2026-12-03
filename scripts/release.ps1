@@ -57,6 +57,20 @@ try {
     }
     if (-not (Test-Path $portable)) { throw "Making the portable zip failed." }
     # Same antivirus hold (os error 1224 when packing), so retry the packing alone.
+    # First the all-users installer (Program Files, asks for an administrator once),
+    # for laptops whose user isn't an admin; then the usual per-user one, which is
+    # what updates use. Both come out under the same name, hence the rename.
+    $nsis = "$root\src-tauri\target\release\bundle\nsis"
+    $allUsers = "$nsis\Notchy_${Version}_x64-allusers-setup.exe"
+    $allUsersConf = Join-Path $env:TEMP "notchy-allusers.json"
+    [IO.File]::WriteAllText($allUsersConf, '{"bundle":{"createUpdaterArtifacts":false,"windows":{"nsis":{"installMode":"perMachine"}}}}')
+    foreach ($try in 1..5) {
+        Start-Sleep -Seconds 20
+        npx tauri bundle --bundles nsis --config $allUsersConf
+        if (-not $LASTEXITCODE) { break }
+        if ($try -eq 5) { throw "Packing the all-users installer failed." }
+    }
+    Move-Item -Force "$nsis\Notchy_${Version}_x64-setup.exe" $allUsers
     foreach ($try in 1..5) {
         Start-Sleep -Seconds 20
         npx tauri bundle --bundles nsis
@@ -93,11 +107,13 @@ git push origin HEAD "v$Version"
 $sha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 $zipSha = (Get-FileHash $portable -Algorithm SHA256).Hash.ToLower()
 $zipName = Split-Path $portable -Leaf
-$page = "$Notes`n`n**Portable** (tanpa instal, tanpa update otomatis): ``$zipName```n`n**SHA-256**`n- ``$name``: ``$sha```n- ``$zipName``: ``$zipSha``"
+$allSha = (Get-FileHash $allUsers -Algorithm SHA256).Hash.ToLower()
+$allName = Split-Path $allUsers -Leaf
+$page = "$Notes`n`n**Portable** (tanpa instal, tanpa update otomatis): ``$zipName```n`n**Untuk semua user** (dipasang admin sekali ke Program Files, tanpa update otomatis): ``$allName```n`n**SHA-256**`n- ``$name``: ``$sha```n- ``$allName``: ``$allSha```n- ``$zipName``: ``$zipSha``"
 # Through a file: Windows PowerShell mangles double quotes inside native arguments,
 # which broke `--notes` for v0.3.0 (the tag was pushed but no release was made).
 $pageFile = Join-Path $env:TEMP "notchy-release-notes.md"
 [IO.File]::WriteAllText($pageFile, $page)
-gh release create "v$Version" $setup "$setup.sig" $latest $portable --title "Notchy $Version" --notes-file $pageFile
+gh release create "v$Version" $setup "$setup.sig" $latest $portable $allUsers --title "Notchy $Version" --notes-file $pageFile
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed; the tag is pushed, create the release by hand." }
 Write-Host "Released v$Version. Installed copies (v0.2.1+) pick it up within an hour, after waking from sleep, or on their next start."

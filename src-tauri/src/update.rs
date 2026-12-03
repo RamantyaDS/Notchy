@@ -5,6 +5,8 @@
 //! at once; later on it is only downloaded and offered as a peek ("click to
 //! install", once per version), so Notchy never restarts mid-use.
 //! The tray's "Cek update" checks right away and installs whatever it finds.
+//! A copy installed for all users (Program Files) is treated the same way: its user
+//! often isn't an administrator, so an installer would only fail or ask for a password.
 //! The copy run from the build folder (the developer's own) never updates itself.
 //! The portable copy (zip, no installer) can't install one either: it only says
 //! a new version is out, and clicking the peek opens the releases page.
@@ -31,6 +33,26 @@ fn is_portable() -> bool {
     tauri::utils::platform::bundle_type().is_none()
 }
 
+/// Portable, or installed for all users (this Windows user can't write to Notchy's
+/// own folder): a new version is only announced, with a link to the download.
+fn link_only() -> bool {
+    is_portable() || needs_admin()
+}
+
+fn needs_admin() -> bool {
+    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf())) else {
+        return false;
+    };
+    let probe = dir.join(".notchy-write-test");
+    match std::fs::File::create(&probe) {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            false
+        }
+        Err(_) => true,
+    }
+}
+
 const RELEASES: &str = "https://github.com/RamantyaDS/Notchy/releases/latest";
 
 static WAKE: OnceLock<mpsc::Sender<()>> = OnceLock::new();
@@ -50,9 +72,10 @@ pub fn start(app: AppHandle) {
     WAKE.set(tx).ok();
     std::thread::spawn(move || {
         let mut just_started = true;
+        let link_only = link_only();
         let mut offered: Option<String> = None;
         loop {
-            if is_portable() {
+            if link_only {
                 if let Ok(Some(version)) = tauri::async_runtime::block_on(newer(&app)) {
                     if offered.as_deref() != Some(version.as_str()) {
                         peek(&app, "update", json!({ "version": version, "portable": true }));
@@ -83,7 +106,7 @@ pub fn start(app: AppHandle) {
 /// The update peek was clicked.
 #[tauri::command]
 pub fn install_update() {
-    if is_portable() {
+    if link_only() {
         let _ = std::process::Command::new("explorer").arg(RELEASES).spawn();
         return;
     }
@@ -105,7 +128,7 @@ pub fn check_now(app: AppHandle) {
             return;
         }
         peek(&app, "update-info", json!({ "state": "checking", "version": version }));
-        if is_portable() {
+        if link_only() {
             match tauri::async_runtime::block_on(newer(&app)) {
                 Ok(Some(new)) => peek(&app, "update", json!({ "version": new, "portable": true })),
                 Ok(None) => peek(&app, "update-info", json!({ "state": "latest", "version": version })),

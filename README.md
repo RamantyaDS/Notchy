@@ -135,6 +135,10 @@ Can't run installers, e.g. on a work laptop? Download `Notchy_x.y.z_x64-portable
 
 The portable copy **doesn't update itself**: when a new version is out, the notch tells you, and clicking it opens the release page. To remove it, untick **Start with Windows** in the tray menu, exit, and delete the folder.
 
+### For all users (an admin installs it once)
+
+On a laptop where the person using it isn't an administrator, an admin can run `Notchy_x.y.z_x64-allusers-setup.exe` from the same release. It installs into `C:\Program Files\Notchy` and shows up in the Start menu for every account; each user then opens it without admin rights, with their own settings and data. Like the portable copy, it **doesn't update itself**: the notch says when a new version is out, and an admin runs the new all-users installer.
+
 **Tip:** turn on Windows' *Do not disturb* (there's a button in Notchy's Settings) so notifications pop up only in the notch, not twice.
 
 <details>
@@ -246,7 +250,7 @@ Design notes and every decision behind the app are in [`notchy.md`](notchy.md) (
 
 Unduh installer di [Releases](https://github.com/RamantyaDS/Notchy/releases/latest) atau coba demonya langsung di [Website Notchy](https://ramantyads.github.io/Notchy/). Kalau muncul peringatan SmartScreen, klik **More info → Run anyway**. Setelah terpasang, Notchy update sendiri. Data tetap di laptopmu, tanpa akun.
 
-Tidak bisa menjalankan installer, misalnya di laptop kantor? Unduh **`Notchy_x.y.z_x64-portable.zip`** dari rilis yang sama, ekstrak, lalu jalankan `notchy.exe`. Versi portable tidak update sendiri: kalau ada versi baru, notch memberi tahu dan klik membuka halaman rilis.
+Tidak bisa menjalankan installer, misalnya di laptop kantor? Unduh **`Notchy_x.y.z_x64-portable.zip`** dari rilis yang sama, ekstrak, lalu jalankan `notchy.exe`. Versi portable tidak update sendiri: kalau ada versi baru, notch memberi tahu dan klik membuka halaman rilis. Kalau pemakai laptopnya bukan admin, admin bisa memasang **`Notchy_x.y.z_x64-allusers-setup.exe`** sekali untuk semua user (ke Program Files). Versi ini juga tidak update sendiri.
 
 Ada bug atau ide? [Buat issue](https://github.com/RamantyaDS/Notchy/issues/new), dan kalau bisa lampirkan `%APPDATA%\Notchy\notchy.log`.
 </details>
