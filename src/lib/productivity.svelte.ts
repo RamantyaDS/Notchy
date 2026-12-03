@@ -211,12 +211,16 @@ export class Water {
 export type Task = {
   id: number;
   text: string;
-  /** "HH:MM" for a reminder today, or "". */
+  /** Reminder times, "HH:MM" separated by spaces ("08:00 20:00"), or "". */
   time: string;
   done: boolean;
   doneAt?: number;
-  /** Day (start-of-day ms) the reminder already fired. */
+  /** Day (start-of-day ms) the reminder already fired; older tasks only. */
   remindedOn?: number;
+  /** "YYYY-MM-DD HH:MM" reminders that already fired. */
+  reminded?: string[];
+  /** "YYYY-MM-DD HH:MM" times ticked off on a task with several times. */
+  doneTimes?: string[];
   /** "YYYY-MM-DD" the task is for; missing on older tasks, which count as today. */
   date?: string;
   /** A repeating task starts on `date` and is ticked off per day in `doneDays`. */
@@ -243,6 +247,20 @@ export function onDay(task: Task, day: string, today = dayKey()): boolean {
 /** Whether a task is ticked off on `day`. */
 export const doneOn = (task: Task, day: string) => (task.repeat ? !!task.doneDays?.includes(day) : task.done);
 
+/** A task's reminder times, earliest first. */
+export const timesOf = (task: Task) => task.time.split(" ").filter(Boolean);
+
+/** Whether one of a task's times is ticked off on `day`. */
+export const timeDone = (task: Task, day: string, time: string) => doneOn(task, day) || !!task.doneTimes?.includes(`${day} ${time}`);
+
+/** The task with its done state on `day` set: all times ticked, or none. */
+function setDone(t: Task, day: string, done: boolean): Task {
+  const doneTimes = t.doneTimes?.filter((k) => !k.startsWith(day));
+  if (!t.repeat) return { ...t, done, doneAt: done ? Date.now() : undefined, doneTimes };
+  const days = (t.doneDays ?? []).filter((d) => d !== day);
+  return { ...t, doneDays: done ? [...days, day] : days, doneTimes };
+}
+
 export class Todo {
   tasks = $state<Task[]>([]);
   #timers: ReturnType<typeof setTimeout>[] = [];
@@ -256,7 +274,12 @@ export class Todo {
     const key = dayKey();
     this.tasks = ((await load<Task[]>("todo")) ?? [])
       .filter((t) => t.repeat || !t.done || (t.doneAt ?? 0) >= today)
-      .map((t) => (t.repeat ? { ...t, doneDays: t.doneDays?.filter((d) => d >= key) } : t));
+      .map((t) => ({
+        ...t,
+        doneDays: t.doneDays?.filter((d) => d >= key),
+        doneTimes: t.doneTimes?.filter((k) => k >= key),
+        reminded: t.reminded?.filter((k) => k >= key),
+      }));
     this.#schedule();
   }
 
@@ -277,16 +300,24 @@ export class Todo {
   }
 
   update(id: number, text: string, time: string, repeat?: Repeat) {
-    this.tasks = this.tasks.map((t) => (t.id === id ? { ...t, text: text.trim() || t.text, time, repeat, remindedOn: undefined } : t));
+    this.tasks = this.tasks.map((t) => (t.id === id ? { ...t, text: text.trim() || t.text, time, repeat, remindedOn: undefined, reminded: undefined } : t));
     this.#commit();
   }
 
+  /** Ticks the whole task off on `day`, or undoes it. */
   toggle(id: number, day = dayKey()) {
+    this.tasks = this.tasks.map((t) => (t.id === id ? setDone(t, day, !doneOn(t, day)) : t));
+    this.#commit();
+  }
+
+  /** Ticks one of a task's times off on `day`; the task is done once all are. */
+  toggleTime(id: number, time: string, day = dayKey()) {
     this.tasks = this.tasks.map((t) => {
       if (t.id !== id) return t;
-      if (!t.repeat) return { ...t, done: !t.done, doneAt: t.done ? undefined : Date.now() };
-      const days = t.doneDays ?? [];
-      return { ...t, doneDays: days.includes(day) ? days.filter((d) => d !== day) : [...days, day] };
+      const ticked = timesOf(t).filter((x) => timeDone(t, day, x) !== (x === time));
+      const all = ticked.length === timesOf(t).length;
+      const next = setDone(t, day, all);
+      return all ? next : { ...next, doneTimes: [...(next.doneTimes ?? []), ...ticked.map((x) => `${day} ${x}`)] };
     });
     this.#commit();
   }
@@ -301,7 +332,7 @@ export class Todo {
     this.#schedule();
   }
 
-  /** One timer per open task with a time later today, and a fresh plan at midnight. */
+  /** One timer per open time of today's tasks, and a fresh plan at midnight. */
   #schedule() {
     this.#timers.forEach(clearTimeout);
     clearTimeout(this.#midnight);
@@ -309,14 +340,22 @@ export class Todo {
     const key = dayKey();
     this.#midnight = setTimeout(() => this.#schedule(), today + 24 * 60 * MINUTE + 1000 - Date.now());
     this.#timers = this.tasks
-      .filter((t) => t.time && t.remindedOn !== today && !doneOn(t, key) && (t.repeat ? onDay(t, key, key) : (t.date ?? key) === key))
-      .map((t) => {
-        const [h, m] = t.time.split(":").map(Number);
+      .filter((t) => t.remindedOn !== today && (t.repeat ? onDay(t, key, key) : (t.date ?? key) === key))
+      // Of the times already past (Notchy was off), only the latest is caught up on.
+      .flatMap((t) => {
+        const now = new Date().toTimeString().slice(0, 5);
+        const times = timesOf(t);
+        const last = times.filter((x) => x <= now).at(-1);
+        return times.filter((x) => x > now || x === last).map((time) => ({ t, time, slot: `${key} ${time}` }));
+      })
+      .filter(({ t, time, slot }) => !t.reminded?.includes(slot) && !timeDone(t, key, time))
+      .map(({ t, time, slot }) => {
+        const [h, m] = time.split(":").map(Number);
         const at = today + (h * 60 + m) * MINUTE;
         return setTimeout(() => {
           chime();
-          this.notify({ kind: "todo", text: t.text, time: t.time });
-          this.tasks = this.tasks.map((x) => (x.id === t.id ? { ...x, remindedOn: today } : x));
+          this.notify({ kind: "todo", text: t.text, time });
+          this.tasks = this.tasks.map((x) => (x.id === t.id ? { ...x, reminded: [...(x.reminded ?? []), slot] } : x));
           save("todo", this.tasks);
         }, Math.max(0, at - Date.now()));
       });

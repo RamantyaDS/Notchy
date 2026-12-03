@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-const { onDay, doneOn } = await import("./productivity.svelte");
+const { onDay, doneOn, timesOf, timeDone, Todo, dayKey } = await import("./productivity.svelte");
 
 describe("to-do days", () => {
   const today = "2026-11-06";
@@ -57,5 +57,46 @@ describe("repeating to-dos", () => {
   it("does not carry over when left undone", () => {
     const old = { ...task("weekly"), date: "2026-11-04" };
     expect(onDay(old, today, today)).toBe(false);
+  });
+});
+
+describe("to-dos with several times", () => {
+  // Keeps the reminder timers (and their chime) from firing.
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const make = (repeat?: "daily") => {
+    const todo = new Todo(() => {});
+    todo.add("Minum obat", "08:00 20:00", dayKey(), repeat);
+    return { todo, id: todo.tasks[0].id, day: dayKey() };
+  };
+
+  it("lists the times earliest first", () => {
+    expect(timesOf({ id: 1, text: "x", time: "08:00 20:00", done: false })).toEqual(["08:00", "20:00"]);
+    expect(timesOf({ id: 1, text: "x", time: "", done: false })).toEqual([]);
+  });
+
+  it("is done once every time is ticked off", () => {
+    for (const repeat of [undefined, "daily"] as const) {
+      const { todo, id, day } = make(repeat);
+      todo.toggleTime(id, "08:00", day);
+      const task = () => todo.tasks[0];
+      expect(timeDone(task(), day, "08:00")).toBe(true);
+      expect(timeDone(task(), day, "20:00")).toBe(false);
+      expect(doneOn(task(), day)).toBe(false);
+      todo.toggleTime(id, "20:00", day);
+      expect(doneOn(task(), day)).toBe(true);
+      todo.toggleTime(id, "08:00", day);
+      expect(doneOn(task(), day)).toBe(false);
+      expect(timeDone(task(), day, "20:00")).toBe(true);
+    }
+  });
+
+  it("ticking the whole task ticks or clears every time", () => {
+    const { todo, id, day } = make("daily");
+    todo.toggleTime(id, "08:00", day);
+    todo.toggle(id, day);
+    expect(timesOf(todo.tasks[0]).every((x) => timeDone(todo.tasks[0], day, x))).toBe(true);
+    todo.toggle(id, day);
+    expect(timesOf(todo.tasks[0]).some((x) => timeDone(todo.tasks[0], day, x))).toBe(false);
   });
 });

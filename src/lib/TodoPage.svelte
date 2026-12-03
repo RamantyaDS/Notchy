@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { dayKey, type Repeat, type Task, type Todo } from "./productivity.svelte";
+  import { dayKey, timeDone, timesOf, type Repeat, type Task, type Todo } from "./productivity.svelte";
   import { getLocale, t } from "./i18n";
 
   // `onTyping` asks Rust for keyboard focus (the notch normally never takes it).
@@ -9,9 +9,12 @@
   // null: not editing; 0: a new task; otherwise the id being edited.
   let editing = $state<number | null>(null);
   let text = $state("");
+  // The time being typed, and the ones already added with +.
   let time = $state("");
+  let times = $state<string[]>([]);
   let repeat = $state<Repeat | undefined>();
   let input = $state<HTMLInputElement>();
+  let timeInput = $state<HTMLInputElement>();
 
   // Week strip: today and the six days after it. Picking a day lists its tasks,
   // and new tasks go to that day.
@@ -28,7 +31,7 @@
   async function edit(task?: Task) {
     editing = task?.id ?? 0;
     text = task?.text ?? "";
-    time = task?.time ?? "";
+    [time = "", ...times] = task ? timesOf(task) : [];
     repeat = task?.repeat;
     onTyping(true);
     await tick();
@@ -37,8 +40,9 @@
   }
 
   function finish(keep: boolean) {
-    if (keep && editing === 0) todo.add(text, time, day, repeat);
-    else if (keep && editing) todo.update(editing, text, time, repeat);
+    const all = [...new Set([...times, time].filter(Boolean))].sort().join(" ");
+    if (keep && editing === 0) todo.add(text, all, day, repeat);
+    else if (keep && editing) todo.update(editing, text, all, repeat);
     editing = null;
     onTyping(false);
   }
@@ -56,6 +60,18 @@
 
   const repeats: (Repeat | undefined)[] = [undefined, "daily", "weekdays", "weekly"];
   const nextRepeat = () => (repeat = repeats[(repeats.indexOf(repeat) + 1) % repeats.length]);
+
+  // Focus moves to the text first, so a focused button vanishing doesn't count as leaving the form.
+  function removeTime(x: string) {
+    input?.focus();
+    times = times.filter((y) => y !== x);
+  }
+
+  function addTime() {
+    timeInput?.focus();
+    if (!times.includes(time)) times = [...times, time].sort();
+    time = "";
+  }
 </script>
 
 <!-- Left: how the day is going, and the add button. Right: the tasks. -->
@@ -69,18 +85,26 @@
   </div>
 
   <div class="list">
-  <div class="week" role="tablist">
-    {#each week as w (w.key)}
-      <button role="tab" aria-selected={w.key === day} class:on={w.key === day} class:busy={busy.has(w.key)} onclick={() => (day = w.key)}>
-        <small>{w.name}</small>{w.num}
-      </button>
-    {/each}
-  </div>
-  {#if editing !== null}
+  <!-- While typing, the form takes the week strip's place. -->
+  {#if editing === null}
+    <div class="week" role="tablist">
+      {#each week as w (w.key)}
+        <button role="tab" aria-selected={w.key === day} class:on={w.key === day} class:busy={busy.has(w.key)} onclick={() => (day = w.key)}>
+          <small>{w.name}</small>{w.num}
+        </button>
+      {/each}
+    </div>
+  {:else}
     <div class="form" onfocusout={blur}>
       <input bind:this={input} bind:value={text} onkeydown={keys} placeholder={t("todo.placeholder")} class="text" />
       <button onclick={() => finish(true)}>{t("todo.save")}</button>
-      <input bind:value={time} onkeydown={keys} type="time" class="time" title={t("todo.timeTitle")} />
+      {#each times as x (x)}
+        <span class="chip added">{x}<button class="drop" onclick={() => removeTime(x)} aria-label={t("todo.removeTime")}>×</button></span>
+      {/each}
+      <input bind:this={timeInput} bind:value={time} onkeydown={keys} type="time" class="time" title={t("todo.timeTitle")} />
+      {#if time && times.length < 3}
+        <button class="more" onclick={addTime} title={t("todo.addTime")}>+</button>
+      {/if}
       <button class="repeat" class:on={repeat} onclick={nextRepeat} title={t("todo.repeatTitle")}>↻ {t(`todo.repeat.${repeat ?? "none"}`)}</button>
     </div>
   {/if}
@@ -93,7 +117,14 @@
         </button>
         <button class="label" onclick={() => edit(task)}>{task.text}</button>
         {#if task.repeat}<span class="loop" title={t(`todo.repeat.${task.repeat}`)}>↻</span>{/if}
-        {#if task.time}<span class="chip">{task.time}</span>{/if}
+        {#if timesOf(task).length > 1}
+          <span class="times">
+            {#each timesOf(task) as x (x)}
+              {@const ticked = timeDone(task, day, x)}
+              <button class="chip" class:ticked onclick={() => todo.toggleTime(task.id, x, day)} aria-label={ticked ? t("todo.markUndone") : t("todo.markDone")}>{x}</button>
+            {/each}
+          </span>
+        {:else if task.time}<span class="chip">{task.time}</span>{/if}
         <button class="remove" onclick={() => todo.remove(task.id)} aria-label={t("todo.delete")}>×</button>
       </li>
     {:else}
@@ -233,6 +264,23 @@
   .form .time {
     width: 92px;
   }
+  .form .chip.added {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    padding-right: 2px;
+  }
+  .form .drop {
+    padding: 0 3px;
+    background: none;
+    color: inherit;
+    font-size: 13px;
+    line-height: 1;
+  }
+  .form .drop:hover {
+    background: none;
+    color: #f87171;
+  }
   .form .repeat {
     flex: none;
     white-space: nowrap;
@@ -312,6 +360,19 @@
     color: #fdba74;
     font-size: 11px;
     font-variant-numeric: tabular-nums;
+  }
+  /* The times of a task with several, each ticked off on its own. */
+  .times {
+    flex: none;
+    display: flex;
+    gap: 3px;
+  }
+  .times .chip {
+    padding: 1px 5px;
+  }
+  button.chip.ticked {
+    background: rgba(52, 211, 153, 0.18);
+    color: #34d399;
   }
   .remove {
     flex: none;

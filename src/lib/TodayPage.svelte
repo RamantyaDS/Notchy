@@ -63,7 +63,7 @@
         <li>
           <button class="check" onclick={() => todo.toggle(task.id)} aria-label={t("todo.markDone")}></button>
           <span class="text">{task.text}</span>
-          {#if task.time}<span class="chip">{task.time}</span>{/if}
+          {#if task.time}<span class="chip">{task.time.replaceAll(" ", " · ")}</span>{/if}
         </li>
       {:else}
         <li class="none">{tasks.length ? t("today.allDone") : t("today.noTasks")}</li>
