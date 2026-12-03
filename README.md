@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RamantyaDS/Notchy/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/download-v0.3.5-000000?style=flat-square" /></a>
+  <a href="https://github.com/RamantyaDS/Notchy/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/download-v0.3.6-000000?style=flat-square" /></a>
   <a href="https://ramantyads.github.io/Notchy/"><img alt="Interactive Website" src="https://img.shields.io/badge/Website-Live%20Demo-000000?style=flat-square&logo=googlechrome" /></a>
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%26%2011-000000?style=flat-square&logo=windows" />
   <img alt="Built with Tauri" src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20Svelte-000000?style=flat-square&logo=tauri" />
