@@ -109,10 +109,10 @@
     </div>
   {/if}
 
-  <ul class="scroll">
+  <ul class="scroll fade">
     {#each tasks.filter((t) => t.id !== editing) as task (task.id)}
       <li class:done={task.done}>
-        <button class="check" onclick={() => todo.toggle(task.id, day)} aria-label={task.done ? t("todo.markUndone") : t("todo.markDone")}>
+        <button class="check hit" onclick={() => todo.toggle(task.id, day)} aria-label={task.done ? t("todo.markUndone") : t("todo.markDone")}>
           {#if task.done}✓{/if}
         </button>
         <button class="label" onclick={() => edit(task)}>{task.text}</button>
@@ -125,7 +125,7 @@
             {/each}
           </span>
         {:else if task.time}<span class="chip">{task.time}</span>{/if}
-        <button class="remove" onclick={() => todo.remove(task.id)} aria-label={t("todo.delete")}>×</button>
+        <button class="remove hit" onclick={() => todo.remove(task.id)} aria-label={t("todo.delete")}>×</button>
       </li>
     {:else}
       {#if editing === null}<li class="empty">{t("todo.empty")}</li>{/if}
@@ -140,7 +140,7 @@
     inset: 0;
     display: flex;
     gap: 16px;
-    padding: 10px 40px 20px;
+    padding: 2px 40px 0;
   }
   .side {
     flex: none;
@@ -189,7 +189,7 @@
     padding: 3px 10px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.12);
-    font-size: 11.5px;
+    font-size: 12px;
   }
   .add:hover,
   .form button:hover {
@@ -207,14 +207,14 @@
     align-items: baseline;
     justify-content: center;
     gap: 3px;
-    padding: 2px 0;
+    padding: 3px 0;
     border-radius: 7px;
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     color: rgba(255, 255, 255, 0.7);
   }
   .week small {
-    font-size: 9px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.4);
   }
   .week button:hover {
@@ -253,7 +253,7 @@
     background: rgba(255, 255, 255, 0.06);
     color: #fff;
     font: inherit;
-    font-size: 12.5px;
+    font-size: 13px;
     padding: 4px 8px;
     color-scheme: dark;
   }
@@ -314,7 +314,7 @@
     padding: 4px 9px;
     border-radius: 9px;
     background: rgba(255, 255, 255, 0.07);
-    font-size: 12.5px;
+    font-size: 13px;
   }
   /* Done tasks: a green pill, struck through. */
   li.done {
@@ -331,7 +331,7 @@
     padding: 0;
     border: 1.5px solid rgba(255, 255, 255, 0.45);
     border-radius: 50%;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1;
   }
   .done .check {

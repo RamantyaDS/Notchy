@@ -121,12 +121,13 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding: 12px 38px 20px;
+    padding: 2px 40px 0;
   }
   .header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
+    min-height: 24px;
   }
   .title {
     font-size: 14px;
@@ -135,7 +136,7 @@
   .hint {
     flex: 1;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.55);
   }
   .menu {
     position: absolute;
@@ -172,11 +173,19 @@
     font: inherit;
     cursor: pointer;
   }
+  /* Header action: the same pill on every page. */
   .clear {
-    font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.6);
+    border: none;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.8);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
   }
   .clear:hover {
+    background: rgba(255, 255, 255, 0.16);
     color: #fff;
   }
   .zone {
@@ -222,7 +231,7 @@
     flex: 1;
     display: flex;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 4px;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -233,8 +242,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 6px 4px;
+    gap: 2px;
+    padding: 4px;
     border-radius: 10px;
     cursor: grab;
   }
@@ -243,8 +252,9 @@
   }
   img,
   .badge {
-    width: 44px;
-    height: 44px;
+    flex: none;
+    width: 40px;
+    height: 40px;
     border-radius: 8px;
     object-fit: cover;
   }
@@ -256,6 +266,7 @@
     font-weight: 700;
   }
   .name {
+    flex: none;
     width: 100%;
     text-align: center;
     font-size: 11px;
@@ -264,7 +275,7 @@
     text-overflow: ellipsis;
   }
   .size {
-    font-size: 10px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.45);
   }
   .remove {

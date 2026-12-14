@@ -62,7 +62,7 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    padding: 0 40px 14px;
+    padding: 2px 40px 0;
   }
   .summary {
     flex: none;
@@ -86,7 +86,7 @@
   }
   .status {
     margin-top: 1px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.55);
   }
   .bar {
@@ -119,7 +119,7 @@
     gap: 4px;
     padding: 5px 11px;
     border-radius: 999px;
-    font-size: 11.5px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .drink {
@@ -149,7 +149,7 @@
     gap: 6px;
     padding: 0;
     background: none;
-    font-size: 10.5px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.55);
   }
   .switch i {
@@ -188,7 +188,7 @@
     flex-direction: column;
     justify-content: space-between;
     height: 66px;
-    font-size: 9.5px;
+    font-size: 11px;
     text-align: right;
     color: rgba(255, 255, 255, 0.4);
     font-variant-numeric: tabular-nums;
@@ -218,7 +218,7 @@
     display: flex;
     justify-content: space-between;
     margin-top: 4px;
-    font-size: 9.5px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.45);
     font-variant-numeric: tabular-nums;
   }

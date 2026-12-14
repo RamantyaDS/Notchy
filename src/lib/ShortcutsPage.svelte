@@ -97,12 +97,13 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding: 12px 38px 20px;
+    padding: 2px 40px 0;
   }
   .header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
+    min-height: 24px;
   }
   .title {
     font-size: 14px;
@@ -110,7 +111,7 @@
   }
   .hint {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.55);
   }
   .grid {
     flex: 1;
@@ -139,7 +140,7 @@
     background: rgba(255, 255, 255, 0.07);
     color: #fff;
     font: inherit;
-    font-size: 11.5px;
+    font-size: 12px;
     cursor: pointer;
   }
   .sc:hover {
@@ -151,7 +152,7 @@
     box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.4);
   }
   .sc small {
-    font-size: 9.5px;
+    font-size: 11px;
     opacity: 0.85;
   }
   .sc.failed {

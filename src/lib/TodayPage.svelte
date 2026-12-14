@@ -61,7 +61,7 @@
     <ul>
       {#each open.slice(0, 3) as task (task.id)}
         <li>
-          <button class="check" onclick={() => todo.toggle(task.id)} aria-label={t("todo.markDone")}></button>
+          <button class="check hit" onclick={() => todo.toggle(task.id)} aria-label={t("todo.markDone")}></button>
           <span class="text">{task.text}</span>
           {#if task.time}<span class="chip">{task.time.replaceAll(" ", " · ")}</span>{/if}
         </li>
@@ -86,8 +86,8 @@
     inset: 0;
     display: flex;
     gap: 18px;
-    padding: 12px 40px 20px;
-    font-size: 12.5px;
+    padding: 2px 40px 0;
+    font-size: 13px;
   }
   .side {
     flex: none;
@@ -104,7 +104,7 @@
     flex-direction: column;
   }
   .label {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.02em;
     text-transform: uppercase;
@@ -116,7 +116,7 @@
     gap: 5px;
     align-items: baseline;
     min-width: 0;
-    font-size: 11.5px;
+    font-size: 12px;
   }
   .countdown b {
     flex: none;
@@ -165,12 +165,12 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    height: 20px;
+    height: 22px;
   }
   .check {
     flex: none;
-    width: 13px;
-    height: 13px;
+    width: 15px;
+    height: 15px;
     padding: 0;
     border: 1.5px solid rgba(255, 255, 255, 0.45);
     border-radius: 50%;
@@ -194,7 +194,7 @@
     border-radius: 999px;
     background: rgba(251, 146, 60, 0.18);
     color: #fdba74;
-    font-size: 10.5px;
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
   }
   .more {
@@ -223,6 +223,7 @@
     background: #38bdf8;
   }
   .water small {
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.55);
     font-variant-numeric: tabular-nums;
   }

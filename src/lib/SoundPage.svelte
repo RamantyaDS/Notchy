@@ -57,7 +57,7 @@
   {#if apps.length === 0}
     <div class="empty">{t("sound.empty")}</div>
   {:else}
-    <div class="list scroll">
+    <div class="list scroll fade">
       {#each apps as app (app.name)}
         <div class="row" class:muted={app.muted}>
           <span class="icon" style:background={color(app.name)}>{app.name.slice(0, 1)}</span>
@@ -78,7 +78,7 @@
             aria-label={app.name}
           />
           <span class="val">{app.muted ? "–" : Math.round(app.volume * 100)}</span>
-          <button class="mute" onclick={() => mute(app)} aria-label={app.muted ? t("sound.unmute") : t("sound.mute")} title={app.muted ? t("sound.unmute") : t("sound.mute")}>
+          <button class="mute hit" onclick={() => mute(app)} aria-label={app.muted ? t("sound.unmute") : t("sound.mute")} title={app.muted ? t("sound.unmute") : t("sound.mute")}>
             <svg viewBox="0 0 24 24"><path d={app.muted ? "M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6" : "M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7"} /></svg>
           </button>
         </div>
@@ -93,12 +93,13 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding: 12px 40px 22px;
+    padding: 2px 40px 0;
   }
   .header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
+    min-height: 24px;
   }
   .title {
     font-size: 14px;
@@ -107,7 +108,7 @@
   .hint {
     flex: 1;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.55);
   }
   button {
     border: 0;
@@ -121,11 +122,11 @@
     align-items: center;
     gap: 5px;
     max-width: 140px;
-    padding: 2px 9px;
+    padding: 3px 10px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.08);
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.75);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
   }
   .out:hover {
     background: rgba(255, 255, 255, 0.16);
@@ -175,7 +176,7 @@
     border-radius: 6px;
     display: grid;
     place-items: center;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
   }
   .name {

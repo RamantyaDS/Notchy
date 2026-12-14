@@ -65,20 +65,20 @@
     peek: { w: 310, h: 60, r: 19, e: 13 },
     shot: { w: 360, h: 96, r: 24, e: 16 },
     notify: { w: 380, h: 72, r: 22, e: 14 },
-    clock: { w: 420, h: 140, r: 32, e: 22 },
-    player: { w: 420, h: 154, r: 32, e: 22 },
-    lyrics: { w: 520, h: 154, r: 32, e: 22 },
-    pomodoro: { w: 420, h: 154, r: 32, e: 22 },
-    water: { w: 420, h: 154, r: 32, e: 22 },
-    today: { w: 420, h: 154, r: 32, e: 22 },
-    todo: { w: 420, h: 154, r: 32, e: 22 },
-    shelf: { w: 420, h: 154, r: 32, e: 22 },
-    clipboard: { w: 420, h: 154, r: 32, e: 22 },
-    shortcuts: { w: 420, h: 154, r: 32, e: 22 },
+    clock: { w: 420, h: 160, r: 32, e: 22 },
+    player: { w: 420, h: 160, r: 32, e: 22 },
+    lyrics: { w: 520, h: 160, r: 32, e: 22 },
+    pomodoro: { w: 420, h: 160, r: 32, e: 22 },
+    water: { w: 420, h: 160, r: 32, e: 22 },
+    today: { w: 420, h: 160, r: 32, e: 22 },
+    todo: { w: 420, h: 160, r: 32, e: 22 },
+    shelf: { w: 420, h: 160, r: 32, e: 22 },
+    clipboard: { w: 420, h: 160, r: 32, e: 22 },
+    shortcuts: { w: 420, h: 160, r: 32, e: 22 },
     mirror: { w: 420, h: 140, r: 32, e: 22 },
-    sound: { w: 420, h: 154, r: 32, e: 22 },
-    snippets: { w: 420, h: 154, r: 32, e: 22 },
-    prompter: { w: 440, h: 154, r: 32, e: 22 },
+    sound: { w: 420, h: 160, r: 32, e: 22 },
+    snippets: { w: 420, h: 160, r: 32, e: 22 },
+    prompter: { w: 440, h: 160, r: 32, e: 22 },
     keylock: { w: 420, h: 92, r: 28, e: 18 },
   };
 
@@ -405,7 +405,7 @@
   const size = $derived({
     ...baseSize,
     w: baseSize.w + (ringed ? 22 : 0) + (restDots ? 18 : 0),
-    h: baseSize.h + (tallShortcuts ? 34 : 0),
+    h: baseSize.h + (tallShortcuts ? 32 : 0),
   });
   const closedView = $derived(view === "rest" || view === "island" || view === "charging");
   const withStatus = $derived(paged && !mirror && view !== "peek" && view !== "clock");
@@ -1812,8 +1812,30 @@
     pointer-events: auto;
     transition: opacity 0.3s 0.15s;
   }
+  /* Small buttons (checkboxes, delete, mute) get a bigger invisible area to click. */
+  .notch :global(.hit) {
+    position: relative;
+  }
+  .notch :global(.hit)::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  /* Scrolling lists stay inside the page box instead of running under the pager. */
+  .notch :global(.scroll) {
+    min-height: 0;
+  }
+
+  /* Long lists fade out at the bottom, so a cut-off row reads as "scroll for more". */
+  .notch :global(.fade) {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  }
+
+  /* Every open page gets the same box: under the status row, above the pager. */
   .layer.below {
-    top: 16px;
+    top: 24px;
+    bottom: 26px;
   }
 
   .charge {
@@ -1962,9 +1984,10 @@
     right: 14px;
   }
 
+  /* A fixed spot (middle of the page box), so the arrows don't move when a page is taller. */
   .arrow {
     position: absolute;
-    top: 50%;
+    top: 79px;
     left: 10px;
     transform: translateY(-50%);
     width: 24px;
@@ -2002,19 +2025,22 @@
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    gap: 6px;
-    padding: 3px 6px;
+    padding: 3px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.06);
     z-index: 10;
   }
+  /* The dot stays 5px; the padding makes it easier to hit. */
   .pager button {
+    box-sizing: content-box;
     width: 5px;
     height: 5px;
+    margin: -7px 0;
+    padding: 7px 3px;
     border-radius: 50%;
     border: none;
-    padding: 0;
-    background: rgba(255, 255, 255, 0.25);
+    background-color: rgba(255, 255, 255, 0.25);
+    background-clip: content-box;
     cursor: pointer;
     transition:
       width 0.2s,
@@ -2023,12 +2049,13 @@
   .pager button.on {
     width: 14px;
     border-radius: 3px;
-    background: #fff;
+    background-color: #fff;
   }
 
+  /* Sits over the pager, so it never covers the page. */
   .page-tooltip {
     position: absolute;
-    bottom: 28px;
+    bottom: 4px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(15, 18, 26, 0.94);

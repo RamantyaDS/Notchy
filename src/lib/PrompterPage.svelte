@@ -93,12 +93,13 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding: 10px 40px 22px;
+    padding: 2px 40px 0;
   }
   .header {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-height: 24px;
   }
   .title {
     font-size: 14px;
@@ -107,14 +108,15 @@
   .hint {
     flex: 1;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.55);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .chip {
     border: 0;
-    padding: 2px 9px;
+    height: 22px;
+    padding: 0 10px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.1);
     color: #fff;

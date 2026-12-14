@@ -61,7 +61,7 @@
   {#if items.length === 0 && !adding}
     <div class="empty">{t("snip.empty")}</div>
   {:else}
-    <div class="list scroll">
+    <div class="list scroll fade">
       {#each items as text, i (i + text)}
         <div class="item" class:done={copied === i}>
           <button class="text" onclick={() => copy(i)} title={text}>{text}</button>
@@ -79,12 +79,13 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding: 12px 38px 20px;
+    padding: 2px 40px 0;
   }
   .header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
+    min-height: 24px;
   }
   .title {
     font-size: 14px;
@@ -93,7 +94,7 @@
   .hint {
     flex: 1;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.55);
   }
   button {
     border: 0;
@@ -102,11 +103,19 @@
     font: inherit;
     cursor: pointer;
   }
+  /* Header action: the same pill on every page. */
   .add {
-    font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.7);
+    border: none;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.8);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
   }
   .add:hover {
+    background: rgba(255, 255, 255, 0.16);
     color: #fff;
   }
   .new input {

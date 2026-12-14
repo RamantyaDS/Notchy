@@ -333,7 +333,7 @@
   }
   .detail {
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.55);
     white-space: nowrap;
     overflow: hidden;
@@ -428,7 +428,7 @@
     font-weight: 700;
   }
   .app {
-    font-size: 10.5px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.5);
   }
   .one {
@@ -474,7 +474,7 @@
     background: rgba(255, 255, 255, 0.14);
     color: #fff;
     font: inherit;
-    font-size: 11.5px;
+    font-size: 12px;
     cursor: pointer;
   }
   .actions button:hover {

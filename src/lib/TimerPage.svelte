@@ -50,7 +50,7 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    padding: 0 40px 12px;
+    padding: 2px 40px 0;
   }
   .dial {
     position: relative;
@@ -66,17 +66,17 @@
     margin-left: 6px;
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 4px;
   }
   .quick button {
     border: 0;
-    padding: 0 6px;
-    height: 17px;
+    padding: 0 8px;
+    height: 22px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.1);
     color: rgba(255, 255, 255, 0.8);
     font: inherit;
-    font-size: 10.5px;
+    font-size: 11px;
     cursor: pointer;
   }
   .quick button:hover {
@@ -140,7 +140,7 @@
   }
   .phase {
     margin-top: 3px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.55);
   }
   .buttons {
@@ -155,7 +155,7 @@
     background: rgba(255, 255, 255, 0.12);
     color: #fff;
     font: inherit;
-    font-size: 11.5px;
+    font-size: 12px;
     white-space: nowrap;
     cursor: pointer;
   }

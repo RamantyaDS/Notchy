@@ -66,7 +66,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.6);
   }
   .side {
@@ -87,7 +87,7 @@
   }
   .detail {
     margin-top: 3px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.55);
     white-space: nowrap;
     overflow: hidden;

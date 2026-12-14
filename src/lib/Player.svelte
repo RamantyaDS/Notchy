@@ -191,7 +191,7 @@
     position: absolute;
     inset: 0;
     display: flex;
-    padding: 10px 38px 18px;
+    padding: 2px 40px 0;
     box-sizing: border-box;
   }
   .main {
@@ -240,7 +240,7 @@
     padding: 1px 3px;
     background: rgba(0, 0, 0, 0.6);
     color: #fff;
-    font-size: 8.5px;
+    font-size: 11px;
     font-weight: 600;
     text-align: center;
     white-space: nowrap;
@@ -262,7 +262,7 @@
     justify-content: center;
     align-items: center;
     margin-bottom: 5px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.75);
     font-variant-numeric: tabular-nums;
   }
@@ -392,7 +392,7 @@
     color: #fff;
     padding: 1px 6px;
     border-radius: 4px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -525,7 +525,7 @@
     display: grid;
     place-items: center;
     text-align: center;
-    font-size: 12.5px;
+    font-size: 13px;
     color: rgba(255, 255, 255, 0.5);
   }
 </style>
