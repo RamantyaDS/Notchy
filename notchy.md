@@ -17,7 +17,7 @@ Notchy dianggap berhasil kalau:
 
 **Pengguna:** saya sendiri dan beberapa teman. Repo dan installer kini publik di GitHub (lihat bagian 9), tapi tidak dipromosikan.
 
-**Status:** v0.3.6 (3 Desember 2026). Kode di GitHub `RamantyaDS/Notchy` (publik sejak 20 Okt 2026; riwayat diringkas jadi satu commit, kata "Nusa" dibersihkan). Installer dan zip portable: halaman Releases repo itu.
+**Status:** v0.3.7 (14 Desember 2026). Kode di GitHub `RamantyaDS/Notchy` (publik sejak 20 Okt 2026; riwayat diringkas jadi satu commit, kata "Nusa" dibersihkan). Installer dan zip portable: halaman Releases repo itu.
 
 ---
 
@@ -401,6 +401,7 @@ Setiap langkah selesai = DoD-nya terpenuhi + dites sendiri di laptop.
 | v0.3.4 | 23 Nov 2026 | To-do berulang (Harian, Sen–Jum, Mingguan; centang per hari). Notifikasi yang bisa diklik ditahan selama mengetik di notch, lalu muncul setelah selesai. |
 | v0.3.5 | 3 Des 2026 | Beberapa jam pengingat dalam satu to-do (sampai 4; tiap jam diingatkan dan dicentang sendiri). Status agen di island diseimbangkan dengan titik berpikir (PR #8 Malik). |
 | v0.3.6 | 3 Des 2026 | Installer untuk semua user (`Notchy_x.y.z_x64-allusers-setup.exe`, perMachine ke Program Files, dipasang admin sekali) untuk laptop yang pemakainya bukan admin. Salinan yang folder exe-nya tidak bisa ditulis user diperlakukan seperti portable: update hanya diumumkan, klik membuka halaman rilis (tidak ada prompt admin berulang). Mode `both` sengaja tidak dipakai: `MULTIUSER_EXECUTIONLEVEL Highest` membuat akun admin dimintai UAC tiap update otomatis. |
+| v0.3.7 | 14 Des 2026 | Rapikan UI notch: semua halaman sama tinggi (160 px), panah di titik tetap, pager punya jalur sendiri dan label nama halaman muncul di atas pager (tidak menutupi isi), header seragam (judul kiri, aksi pil kanan), font diringkas ke 11/12/13/14 px, area klik lebih lebar untuk centang/hapus/bisukan/titik pager, daftar panjang memudar di bawah. `release.ps1` memakai `npm run tauri --` karena `npx` di laptop ini rusak. |
 
 **Cara membuat rilis baru** (sejak v0.1.2, satu perintah)
 1. Pastikan semua perubahan sudah di-commit, lalu `.\scripts\release.ps1 <versi> "catatan rilis"`.

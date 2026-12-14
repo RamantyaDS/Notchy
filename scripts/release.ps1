@@ -66,14 +66,14 @@ try {
     [IO.File]::WriteAllText($allUsersConf, '{"bundle":{"createUpdaterArtifacts":false,"windows":{"nsis":{"installMode":"perMachine"}}}}')
     foreach ($try in 1..5) {
         Start-Sleep -Seconds 20
-        npx tauri bundle --bundles nsis --config $allUsersConf
+        npm run tauri -- bundle --bundles nsis --config $allUsersConf
         if (-not $LASTEXITCODE) { break }
         if ($try -eq 5) { throw "Packing the all-users installer failed." }
     }
     Move-Item -Force "$nsis\Notchy_${Version}_x64-setup.exe" $allUsers
     foreach ($try in 1..5) {
         Start-Sleep -Seconds 20
-        npx tauri bundle --bundles nsis
+        npm run tauri -- bundle --bundles nsis
         if (-not $LASTEXITCODE) { break }
         if ($try -eq 5) { throw "Packing the installer failed." }
     }
