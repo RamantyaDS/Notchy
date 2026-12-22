@@ -206,6 +206,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
     let vk = info.vkCode;
     if code >= 0
         && VOLUME_KEYS.load(Ordering::Relaxed)
+        && crate::audio::OUTPUT_READY.load(Ordering::Relaxed)
         && (VK_VOLUME_MUTE.0 as u32..=VK_VOLUME_UP.0 as u32).contains(&vk)
         && let Some(tx) = VOLUME_TX.get()
     {

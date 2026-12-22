@@ -1,5 +1,6 @@
 ﻿//! Volume, microphone mute and output-device changes, all as COM callbacks.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use serde_json::json;
@@ -33,6 +34,10 @@ struct Endpoints {
 unsafe impl Send for Endpoints {}
 
 static ENDPOINTS: Mutex<Option<Endpoints>> = Mutex::new(None);
+
+/// Whether Notchy can change the output volume right now. The keyboard hook reads
+/// it (no lock there) and leaves the volume keys to Windows when it is false.
+pub static OUTPUT_READY: AtomicBool = AtomicBool::new(false);
 
 #[implement(IAudioEndpointVolumeCallback)]
 struct VolumeCallback {
@@ -114,6 +119,9 @@ fn attach(app: &AppHandle, mic: bool, announce: bool) {
     let mut guard = ENDPOINTS.lock().unwrap();
     let Some(endpoints) = guard.as_mut() else { return };
     let slot = if mic { &mut endpoints.mic } else { &mut endpoints.output };
+    if !mic {
+        OUTPUT_READY.store(false, Ordering::Relaxed);
+    }
     if let Some((volume, callback)) = slot.take() {
         unsafe {
             let _ = volume.UnregisterControlChangeNotify(&callback);
@@ -123,8 +131,13 @@ fn attach(app: &AppHandle, mic: bool, announce: bool) {
     let Ok(device) = (unsafe { endpoints.enumerator.GetDefaultAudioEndpoint(flow, eConsole) }) else { return };
     if let Ok(volume) = unsafe { device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) } {
         let callback: IAudioEndpointVolumeCallback = VolumeCallback { app: app.clone(), mic }.into();
-        if unsafe { volume.RegisterControlChangeNotify(&callback) }.is_ok() {
-            *slot = Some((volume, callback));
+        // Without the callback there is no volume peek, but the volume can still be changed.
+        if let Err(e) = unsafe { volume.RegisterControlChangeNotify(&callback) } {
+            crate::log_line(&format!("no volume events from the {}: {e}", if mic { "mic" } else { "output" }));
+        }
+        *slot = Some((volume, callback));
+        if !mic {
+            OUTPUT_READY.store(true, Ordering::Relaxed);
         }
     }
     drop(guard);
@@ -208,27 +221,33 @@ pub async fn volume_step(up: bool) {
 
 /// Also used for the volume keys when Notchy handles them instead of Windows.
 pub fn step(up: bool) {
-    let guard = ENDPOINTS.lock().unwrap();
-    if let Some((volume, _)) = guard.as_ref().and_then(|e| e.output.as_ref()) {
-        unsafe {
-            let level = volume.GetMasterVolumeLevelScalar().unwrap_or(0.0);
-            let next = (level + if up { 0.02 } else { -0.02 }).clamp(0.0, 1.0);
-            if up {
-                let _ = volume.SetMute(false, std::ptr::null());
-            }
-            let _ = volume.SetMasterVolumeLevelScalar(next, std::ptr::null());
+    change_volume(|volume| unsafe {
+        let level = volume.GetMasterVolumeLevelScalar()?;
+        let next = (level + if up { 0.02 } else { -0.02 }).clamp(0.0, 1.0);
+        if up {
+            let _ = volume.SetMute(false, std::ptr::null());
         }
-    }
+        volume.SetMasterVolumeLevelScalar(next, std::ptr::null())
+    });
 }
 
 /// The mute key, when Notchy handles the volume keys.
 pub fn toggle_mute() {
+    change_volume(|volume| unsafe {
+        let muted = volume.GetMute()?.as_bool();
+        volume.SetMute(!muted, std::ptr::null())
+    });
+}
+
+/// If the output refuses, the volume keys go back to Windows until the default
+/// output changes or a later change (scrolling on the notch) works again.
+fn change_volume(change: impl Fn(&IAudioEndpointVolume) -> Result<()>) {
     let guard = ENDPOINTS.lock().unwrap();
-    if let Some((volume, _)) = guard.as_ref().and_then(|e| e.output.as_ref()) {
-        unsafe {
-            let muted = volume.GetMute().map(|m| m.as_bool()).unwrap_or(false);
-            let _ = volume.SetMute(!muted, std::ptr::null());
-        }
+    let Some((volume, _)) = guard.as_ref().and_then(|e| e.output.as_ref()) else { return };
+    let result = change(volume);
+    let was_ready = OUTPUT_READY.swap(result.is_ok(), Ordering::Relaxed);
+    if let Err(e) = result && was_ready {
+        crate::log_line(&format!("changing the volume failed, leaving the keys to Windows: {e}"));
     }
 }
 
