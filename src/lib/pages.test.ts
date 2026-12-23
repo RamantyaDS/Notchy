@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import { ALL_PAGES, filterPages, PAGE_LABELS, resolvePageDirection, type PageToggles } from "./pages";
 
 describe("pages configuration and labels", () => {
-  it("defines all 11 pages with appropriate Indonesian labels", () => {
-    expect(ALL_PAGES).toEqual(["now", "sound", "today", "pomodoro", "water", "todo", "shelf", "clipboard", "snippets", "shortcuts", "prompter"]);
+  it("defines all 12 pages with appropriate Indonesian labels", () => {
+    expect(ALL_PAGES).toEqual(["now", "sound", "today", "pomodoro", "water", "todo", "shelf", "imagepdf", "clipboard", "snippets", "shortcuts", "prompter"]);
     expect(PAGE_LABELS.now).toBe("Pemutar Musik");
     expect(PAGE_LABELS.today).toBe("Hari Ini");
     expect(PAGE_LABELS.pomodoro).toBe("Fokus Pomodoro");
     expect(PAGE_LABELS.water).toBe("Minum Air");
     expect(PAGE_LABELS.todo).toBe("Catatan To-Do");
     expect(PAGE_LABELS.shelf).toBe("Laci File");
+    expect(PAGE_LABELS.imagepdf).toBe("Gambar ke PDF");
     expect(PAGE_LABELS.clipboard).toBe("Papan Klip");
     expect(PAGE_LABELS.shortcuts).toBe("Pintasan");
   });
@@ -24,6 +25,7 @@ describe("pages configuration and labels", () => {
       waterEnabled: true,
       todoEnabled: true,
       shelfEnabled: true,
+      imagePdfEnabled: true,
       clipboardEnabled: true,
       shortcutsEnabled: true,
       soundEnabled: true,
@@ -36,12 +38,13 @@ describe("pages configuration and labels", () => {
   it("filters out disabled pages accurately", () => {
     const withoutMusic = filterPages(ALL_PAGES, { musicEnabled: false });
     expect(withoutMusic).not.toContain("now");
-    expect(withoutMusic).toHaveLength(8);
+    expect(withoutMusic).toHaveLength(9);
 
     const onlyTodoAndPomodoro = filterPages(ALL_PAGES, {
       musicEnabled: false,
       waterEnabled: false,
       shelfEnabled: false,
+      imagePdfEnabled: false,
       clipboardEnabled: false,
       shortcutsEnabled: false,
       todayEnabled: false,
@@ -57,7 +60,8 @@ describe("pages configuration and labels", () => {
       pomodoroEnabled: false,
       todoEnabled: false,
     });
-    expect(res).toEqual(["now", "sound", "today", "water", "shelf", "clipboard", "shortcuts"]);
+    expect(res).toEqual(["now", "sound", "today", "water", "shelf", "imagepdf", "clipboard", "shortcuts"]);
+    expect(filterPages(ALL_PAGES, { imagePdfEnabled: false })).not.toContain("imagepdf");
   });
 
   it("safety fallback: returns at least one page ('now') if all toggles are set to false", () => {
@@ -68,6 +72,7 @@ describe("pages configuration and labels", () => {
       waterEnabled: false,
       todoEnabled: false,
       shelfEnabled: false,
+      imagePdfEnabled: false,
       clipboardEnabled: false,
       shortcutsEnabled: false,
       soundEnabled: false,

@@ -46,6 +46,7 @@ mod clipboard;
 mod downloads;
 mod extras;
 mod health;
+mod image_pdf;
 mod media;
 mod network;
 mod notifications;
@@ -61,6 +62,11 @@ mod update;
 pub(crate) fn peek(app: &AppHandle, kind: &str, mut data: serde_json::Value) {
     data["kind"] = kind.into();
     let _ = app.emit("peek", data);
+}
+
+/// Opens a page inside the dynamic island (the main notch window expands to it).
+pub(crate) fn show_page(app: &AppHandle, page: &str) {
+    let _ = app.emit("open-page", page);
 }
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -789,7 +795,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", if is_id { "Keluar" } else { "Exit" }, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
-        &[&settings, &autostart, &mascot, &minimal, &reload, &update, &PredefinedMenuItem::separator(app)?, &quit],
+        &[
+            &settings,
+            &autostart,
+            &mascot,
+            &minimal,
+            &reload,
+            &update,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
     )?;
 
     TrayIconBuilder::new()
@@ -865,6 +880,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_drag::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             set_notch_size,
@@ -926,6 +942,9 @@ pub fn run() {
             extras::exe_path,
             clipboard::clipboard_set_text,
             store::reveal_path,
+            image_pdf::open_image_to_pdf,
+            image_pdf::inspect_images,
+            image_pdf::generate_image_pdf,
         ])
         .setup(move |app| {
             // Logged here, not earlier: a second copy (e.g. a watchdog run while Notchy is

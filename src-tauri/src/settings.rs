@@ -72,6 +72,8 @@ pub struct Settings {
     pub clipboard_enabled: bool,
     pub shortcuts_enabled: bool,
     pub today_enabled: bool,
+    /// Show the Image to PDF page in the open notch.
+    pub image_pdf_enabled: bool,
     /// Network speed indicators on/off and thresholds (in KB/s)
     pub net_speed_island: bool,
     pub net_speed_status: bool,
@@ -128,6 +130,43 @@ pub struct Settings {
     pub countdowns: Vec<Countdown>,
     /// One-time "new feature" peeks already shown, e.g. "prayer".
     pub notices: Vec<String>,
+    /// Image to PDF converter preferences.
+    pub image_to_pdf: ImageToPdfSettings,
+}
+
+/// Preferences for the offline Image to PDF converter. Stored inside `Settings`
+/// (same `settings.json`), with string values validated/fallback in `image_pdf`.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ImageToPdfSettings {
+    /// "A4", "A3", "Letter" or "original".
+    pub page_size: String,
+    /// "auto", "portrait" or "landscape".
+    pub orientation: String,
+    /// "contain", "cover" or "stretch".
+    pub image_fit: String,
+    /// Page margin in millimetres: 0, 5, 10 or 20.
+    pub margin: u32,
+    /// "high", "balanced" or "smaller".
+    pub quality: String,
+    /// "original" (first image's name) or "custom".
+    pub filename_format: String,
+    /// Base name used when `filename_format` is "custom".
+    pub custom_filename: String,
+}
+
+impl Default for ImageToPdfSettings {
+    fn default() -> Self {
+        Self {
+            page_size: "A4".into(),
+            orientation: "auto".into(),
+            image_fit: "contain".into(),
+            margin: 10,
+            quality: "high".into(),
+            filename_format: "original".into(),
+            custom_filename: "images".into(),
+        }
+    }
 }
 
 /// A date counted down on the Today page; `repeat` is "none", "monthly" or "yearly".
@@ -213,6 +252,7 @@ impl Default for Settings {
             clipboard_enabled: true,
             shortcuts_enabled: true,
             today_enabled: true,
+            image_pdf_enabled: true,
             net_speed_island: false,
             net_speed_status: true,
             net_speed_threshold_down_kb: 500,
@@ -248,6 +288,7 @@ impl Default for Settings {
             privacy_indicators: true,
             countdowns: vec![],
             notices: vec![],
+            image_to_pdf: ImageToPdfSettings::default(),
         }
     }
 }
@@ -348,13 +389,19 @@ pub fn open_window(app: &AppHandle) {
 }
 
 fn build_window(app: &AppHandle, url: &str) {
-    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
-        .title("Notchy Settings")
-        .inner_size(780.0, 560.0)
-        .theme(Some(tauri::Theme::Dark))
-        .resizable(false)
-        .center()
-        .build();
+    // WebView2 deadlocks when a window is built inside a synchronous command or
+    // event handler on the main thread, so the build runs on its own thread.
+    let app = app.clone();
+    let url = url.to_string();
+    std::thread::spawn(move || {
+        let _ = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App(url.into()))
+            .title("Notchy Settings")
+            .inner_size(780.0, 560.0)
+            .theme(Some(tauri::Theme::Dark))
+            .resizable(false)
+            .center()
+            .build();
+    });
 }
 
 #[cfg(test)]
@@ -375,6 +422,7 @@ mod tests {
         assert!(!s.floating_notch);
         assert_eq!(s.status_ring, "off");
         assert!(s.today_enabled);
+        assert!(s.image_pdf_enabled);
         assert_eq!(s.net_speed_island, false);
         assert!(s.net_speed_status);
         assert!(s.language == "en" || s.language == "id");
@@ -382,6 +430,45 @@ mod tests {
         assert_eq!(s.open_hotkey, "Ctrl+Alt+N");
         assert_eq!(s.charge_reminder, 0);
         assert!(!s.eye_break && s.rain_alert && s.privacy_indicators);
+    }
+
+    #[test]
+    fn test_image_to_pdf_defaults() {
+        let s = Settings::default();
+        let pdf = &s.image_to_pdf;
+        assert_eq!(pdf.page_size, "A4");
+        assert_eq!(pdf.orientation, "auto");
+        assert_eq!(pdf.image_fit, "contain");
+        assert_eq!(pdf.margin, 10);
+        assert_eq!(pdf.quality, "high");
+        assert_eq!(pdf.filename_format, "original");
+    }
+
+    #[test]
+    fn test_image_to_pdf_deserialize_missing_uses_defaults() {
+        let s: Settings = serde_json::from_str(r#"{"focusMinutes": 30}"#).unwrap();
+        assert_eq!(s.image_to_pdf, ImageToPdfSettings::default());
+    }
+
+    #[test]
+    fn test_image_to_pdf_round_trip() {
+        let mut s = Settings::default();
+        s.image_to_pdf = ImageToPdfSettings {
+            page_size: "Letter".into(),
+            orientation: "landscape".into(),
+            image_fit: "cover".into(),
+            margin: 5,
+            quality: "smaller".into(),
+            filename_format: "custom".into(),
+            custom_filename: "holiday".into(),
+        };
+        let json = serde_json::to_string(&s).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(value["imageToPdf"]["pageSize"], "Letter");
+        assert_eq!(value["imageToPdf"]["imageFit"], "cover");
+        assert_eq!(value["imageToPdf"]["margin"], 5);
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.image_to_pdf, s.image_to_pdf);
     }
 
     #[test]

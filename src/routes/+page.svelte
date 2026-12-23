@@ -1,11 +1,15 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import { listen } from "@tauri-apps/api/event";
   import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
   import { onMount, untrack } from "svelte";
   import { fade, fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import ClipboardPage, { type ClipEntry } from "$lib/ClipboardPage.svelte";
   import ClockPage from "$lib/ClockPage.svelte";
+  import ImagePdfPage from "$lib/ImagePdfPage.svelte";
+  import { ImagePdfStore, type ImagePdfProgress } from "$lib/imagePdf.svelte";
+  import type { ImageToPdfSettings } from "$lib/imagePdf";
   import Island from "$lib/Island.svelte";
   import Mirror from "$lib/Mirror.svelte";
   import Peek, { type PeekData } from "$lib/Peek.svelte";
@@ -73,6 +77,7 @@
     today: { w: 420, h: 160, r: 32, e: 22 },
     todo: { w: 420, h: 160, r: 32, e: 22 },
     shelf: { w: 420, h: 160, r: 32, e: 22 },
+    imagepdf: { w: 560, h: 160, r: 32, e: 22 },
     clipboard: { w: 420, h: 160, r: 32, e: 22 },
     shortcuts: { w: 420, h: 160, r: 32, e: 22 },
     mirror: { w: 420, h: 140, r: 32, e: 22 },
@@ -88,6 +93,7 @@
   let waterEnabled = $state(true);
   let todoEnabled = $state(true);
   let shelfEnabled = $state(true);
+  let imagePdfEnabled = $state(true);
   let clipboardEnabled = $state(true);
   let shortcutsEnabled = $state(true);
   let soundEnabled = $state(true);
@@ -124,6 +130,7 @@
       waterEnabled,
       todoEnabled,
       shelfEnabled,
+      imagePdfEnabled,
       clipboardEnabled,
       shortcutsEnabled,
       soundEnabled,
@@ -232,6 +239,7 @@
   const water = new Water(showPeek);
   const todo = new Todo(showPeek);
   const shelf = new Shelf();
+  const imagePdf = new ImagePdfStore();
 
   let weather = $state<Weather | null>(null);
   let prayerEnabled = $state(false);
@@ -660,6 +668,8 @@
     waterEnabled?: boolean;
     todoEnabled?: boolean;
     shelfEnabled?: boolean;
+    imagePdfEnabled?: boolean;
+    imageToPdf?: Partial<ImageToPdfSettings>;
     clipboardEnabled?: boolean;
     shortcutsEnabled?: boolean;
     netSpeedIsland?: boolean;
@@ -714,6 +724,7 @@
 
   onMount(() => {
     let unlistenEvents: (() => void) | null = null;
+    let unlistenPdfProgress: (() => void) | null = null;
     let weatherTimer: ReturnType<typeof setTimeout>;
     let calendarPoll: ReturnType<typeof setInterval>;
     let tick: ReturnType<typeof setTimeout>;
@@ -790,6 +801,7 @@
       waterEnabled = s.waterEnabled !== false;
       todoEnabled = s.todoEnabled !== false;
       shelfEnabled = s.shelfEnabled !== false;
+      imagePdfEnabled = s.imagePdfEnabled !== false;
       clipboardEnabled = s.clipboardEnabled !== false;
       shortcutsEnabled = s.shortcutsEnabled !== false;
       soundEnabled = s.soundEnabled !== false;
@@ -827,11 +839,15 @@
       checkPrayer(new Date());
       pomo.configure(s);
       water.configure(s);
+      imagePdf.applySettings(s.imageToPdf);
       loadWeather(s);
       loadCalendar();
     };
 
     invoke<string>("get_accent_color").then((c) => (accentColor = c)).catch(() => {});
+    listen<ImagePdfProgress>("image-pdf-progress", (event) => imagePdf.setProgress(event.payload))
+      .then((off) => (unlistenPdfProgress = off))
+      .catch(() => {});
     invoke<AllSettings>("get_settings").then((s) => {
       applySettings(s);
       // Tell people once that prayer times exist; it stays off until they turn it on.
@@ -984,6 +1000,24 @@
         setPinned(true);
         setTyping(true);
       },
+      onOpenPage: (name) => {
+        if (name !== "imagepdf") return;
+        if (!imagePdfEnabled) {
+          imagePdfEnabled = true;
+          invoke("patch_settings", { patch: { imagePdfEnabled: true } }).catch(() => {});
+        }
+        peekMgr.peekQueue.length = 0;
+        peekMgr.end();
+        clearTimeout(closeTimer);
+        clearTimeout(openTimer);
+        const idx = pages.indexOf("imagepdf");
+        if (idx >= 0 && idx !== page) {
+          pageDirection = resolvePageDirection(page, idx);
+          page = idx;
+        }
+        open = true;
+        setPinned(true);
+      },
       onKeepAwake: (until) => {
         const was = keepAwake;
         keepAwake = until;
@@ -1050,16 +1084,22 @@
       return (el?.closest("[data-drop]") as HTMLElement | null)?.dataset.drop ?? null;
     };
     const unlistenDrop = getCurrentWebviewWindow().onDragDropEvent((e) => {
+      const onPdfPage = () => pages[page] === "imagepdf";
       if (e.payload.type === "enter" || e.payload.type === "over") {
         dropping = true;
-        page = pages.indexOf("shelf");
-        dropTarget = zoneAt(e.payload.position);
+        if (!onPdfPage()) page = pages.indexOf("shelf");
+        dropTarget = onPdfPage() ? "pdf" : zoneAt(e.payload.position);
       } else if (e.payload.type === "drop") {
-        const target = zoneAt(e.payload.position);
+        const target = onPdfPage() ? "pdf" : zoneAt(e.payload.position);
         dropping = false;
         dropTarget = null;
-        if (target === "share") invoke("share_files", { paths: e.payload.paths }).catch((err) => logJs(`share: ${err}`));
-        else shelf.add(e.payload.paths);
+        if (target === "pdf") {
+          imagePdf.addPaths(e.payload.paths);
+        } else if (target === "share") {
+          invoke("share_files", { paths: e.payload.paths }).catch((err) => logJs(`share: ${err}`));
+        } else {
+          shelf.add(e.payload.paths);
+        }
       } else {
         dropping = false;
         dropTarget = null;
@@ -1155,6 +1195,7 @@
 
     return () => {
       unlistenEvents?.();
+      unlistenPdfProgress?.();
       unlistenDrop.then((f) => f());
       peekMgr.clearTimer();
       clearTimeout(pressTimer);
@@ -1478,6 +1519,8 @@
           <ClipboardPage items={clipItems} />
         {:else if pages[page] === "shortcuts"}
           <ShortcutsPage {shortcuts} {keepAwake} now={nowMs} onCamera={() => openMirror(nextEvent?.link ? nextEvent.title : "", nextEvent?.link ?? "")} />
+        {:else if pages[page] === "imagepdf"}
+          <ImagePdfPage pdf={imagePdf} dragging={dropping} />
         {:else}
           <ShelfPage {shelf} {dropping} {dropTarget} />
         {/if}
