@@ -1,6 +1,7 @@
 <script lang="ts">
   // Image to PDF page inside the dynamic island (notch): pick or drop images,
   // drag thumbnails to reorder pages, then save one PDF. 100% offline.
+  import { onDestroy } from "svelte";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { getLocale, subscribeLocale, t } from "./i18n";
   import type { ImagePdfStore } from "./imagePdf.svelte";
@@ -15,10 +16,27 @@
     return t(key, params);
   };
 
+  // Reordering uses pointer events instead of HTML5 drag and drop: Tauri's
+  // native file-drop handler on Windows swallows HTML5 drag events, so
+  // `draggable` cards never started a drag. Pointer events also let the strip
+  // auto-scroll while a card is held near either edge.
+  const DRAG_THRESHOLD = 5;
+  const AUTO_SCROLL_EDGE = 30;
+  const AUTO_SCROLL_MAX_STEP = 12;
+
   let dragIndex = $state<number | null>(null);
   let dragOverIndex = $state<number | null>(null);
   let hoverIndex = $state<number | null>(null);
   let strip = $state<HTMLElement>();
+
+  let pendingDragIndex: number | null = null;
+  let dragPointerId: number | null = null;
+  let dragCaptureEl: HTMLElement | null = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let lastPointerX = 0;
+  let dragActive = false;
+  let autoScrollFrame = 0;
 
   const count = $derived(pdf.images.length);
   const percent = $derived(progressPercent(pdf.progress));
@@ -59,9 +77,8 @@
   );
 
   function clearAll() {
+    stopDrag();
     hoverIndex = null;
-    dragIndex = null;
-    dragOverIndex = null;
     pdf.clearAll();
   }
 
@@ -70,61 +87,148 @@
     pdf.removeAt(index);
   }
 
-  function onDragStart(event: DragEvent, index: number) {
-    if (pdf.converting) return;
-    dragIndex = index;
-    dragOverIndex = null;
-    hoverIndex = null;
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", String(index));
+  function cardIndexAt(clientX: number): number | null {
+    const cards = strip?.querySelectorAll<HTMLElement>(".card");
+    if (!cards?.length) return null;
+    let best = 0;
+    let bestDist = Infinity;
+    cards.forEach((card, i) => {
+      const rect = card.getBoundingClientRect();
+      const dist = Math.abs(clientX - (rect.left + rect.width / 2));
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  function autoScroll() {
+    autoScrollFrame = 0;
+    if (!dragActive || !strip) return;
+    const rect = strip.getBoundingClientRect();
+    let step = 0;
+    if (lastPointerX < rect.left + AUTO_SCROLL_EDGE) {
+      step = -Math.ceil((rect.left + AUTO_SCROLL_EDGE - lastPointerX) / 3);
+    } else if (lastPointerX > rect.right - AUTO_SCROLL_EDGE) {
+      step = Math.ceil((lastPointerX - (rect.right - AUTO_SCROLL_EDGE)) / 3);
+    }
+    if (step) {
+      step = Math.max(-AUTO_SCROLL_MAX_STEP, Math.min(AUTO_SCROLL_MAX_STEP, step));
+      const before = strip.scrollLeft;
+      strip.scrollLeft = before + step;
+      if (strip.scrollLeft !== before) dragOverIndex = cardIndexAt(lastPointerX);
+    }
+    autoScrollFrame = requestAnimationFrame(autoScroll);
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+    lastPointerX = e.clientX;
+    if (!dragActive) {
+      if (pendingDragIndex === null) return;
+      if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < DRAG_THRESHOLD) return;
+      dragActive = true;
+      dragIndex = pendingDragIndex;
+      dragOverIndex = pendingDragIndex;
+      hoverIndex = null;
+    }
+    e.preventDefault();
+    dragOverIndex = cardIndexAt(lastPointerX);
+    if (!autoScrollFrame) autoScrollFrame = requestAnimationFrame(autoScroll);
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+    const wasActive = dragActive;
+    const from = dragIndex;
+    const to = dragOverIndex;
+    stopDrag();
+    if (wasActive && from !== null && to !== null && from !== to) {
+      pdf.reorder(from, to);
+      hoverIndex = to;
     }
   }
 
-  function onDragOver(event: DragEvent, index: number) {
-    if (dragIndex === null) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    dragOverIndex = index;
+  function onPointerCancel(e: PointerEvent) {
+    if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+    stopDrag();
   }
 
-  function onDrop(event: DragEvent, index: number) {
-    if (dragIndex === null) return;
-    event.preventDefault();
-    event.stopPropagation();
-    pdf.reorder(dragIndex, index);
+  function stopDrag() {
+    dragActive = false;
+    pendingDragIndex = null;
+    if (dragCaptureEl && dragPointerId !== null) {
+      try {
+        dragCaptureEl.releasePointerCapture(dragPointerId);
+      } catch {
+        // Already released (e.g. after pointerup).
+      }
+    }
+    dragCaptureEl = null;
+    dragPointerId = null;
+    if (autoScrollFrame) {
+      cancelAnimationFrame(autoScrollFrame);
+      autoScrollFrame = 0;
+    }
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerCancel);
     dragIndex = null;
     dragOverIndex = null;
   }
 
-  function onListDragOver(event: DragEvent) {
-    if (dragIndex === null || (event.target as HTMLElement).closest(".card")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    dragOverIndex = null;
-  }
-
-  function onListDrop(event: DragEvent) {
-    if (dragIndex === null || (event.target as HTMLElement).closest(".card")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    pdf.reorder(dragIndex, Math.max(0, pdf.images.length - 1));
-    dragIndex = null;
-    dragOverIndex = null;
-  }
-
-  function onDragEnd() {
-    dragIndex = null;
-    dragOverIndex = null;
+  function onCardPointerDown(e: PointerEvent, index: number) {
+    if (e.button !== 0 || pdf.converting || pdf.adding) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    stopDrag();
+    pendingDragIndex = index;
+    dragPointerId = e.pointerId;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    lastPointerX = e.clientX;
+    const captureEl = e.currentTarget as HTMLElement;
+    try {
+      captureEl.setPointerCapture(e.pointerId);
+      dragCaptureEl = captureEl;
+    } catch {
+      dragCaptureEl = null;
+    }
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
   }
 
   function scrollStrip(event: WheelEvent) {
-    if (!strip || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    if (!strip) return;
+    const raw = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1;
+    const delta = raw * scale;
+    if (!delta) return;
+    const max = strip.scrollWidth - strip.clientWidth;
+    if (max <= 0) return;
+    const next = Math.min(max, Math.max(0, strip.scrollLeft + delta));
+    if (next === strip.scrollLeft) return;
     event.preventDefault();
-    strip.scrollLeft += event.deltaY;
+    event.stopPropagation();
+    strip.scrollLeft = next;
   }
+
+  onDestroy(() => {
+    if (dragPointerId !== null) stopDrag();
+  });
+
+  // When new images are appended past the visible area, bring them into view.
+  let lastCount = -1;
+  $effect(() => {
+    const n = pdf.images.length;
+    if (lastCount >= 0 && n > lastCount) {
+      requestAnimationFrame(() => {
+        if (strip) strip.scrollLeft = strip.scrollWidth;
+      });
+    }
+    lastCount = n;
+  });
 </script>
 
 <div class="page" class:dragging>
@@ -225,11 +329,12 @@
     {:else}
       <ul
         class="strip scroll"
+        class:reordering={dragIndex !== null}
         bind:this={strip}
         onwheel={scrollStrip}
-        ondragover={onListDragOver}
-        ondrop={onListDrop}
-        onpointerleave={() => (hoverIndex = null)}
+        onpointerleave={() => {
+          if (dragIndex === null) hoverIndex = null;
+        }}
         aria-label={tr("pdf.title")}
       >
         {#each pdf.images as image, index (image.path)}
@@ -237,12 +342,10 @@
             class="card"
             class:dragging={dragIndex === index}
             class:over={dragOverIndex === index && dragIndex !== index}
-            draggable={!pdf.converting && !pdf.adding}
-            ondragstart={(e) => onDragStart(e, index)}
-            ondragover={(e) => onDragOver(e, index)}
-            ondrop={(e) => onDrop(e, index)}
-            ondragend={onDragEnd}
-            onpointerenter={() => (hoverIndex = index)}
+            onpointerdown={(e) => onCardPointerDown(e, index)}
+            onpointerenter={() => {
+              if (dragIndex === null) hoverIndex = index;
+            }}
             title={`${image.name} · ${image.width} × ${image.height} px · ${image.format.toUpperCase()}`}
           >
             <span class="pic">
@@ -594,7 +697,7 @@
   .strip {
     width: 100%;
     margin: 0;
-    padding: 0;
+    padding: 0 0 6px;
     box-sizing: border-box;
     list-style: none;
     display: flex;
@@ -603,10 +706,24 @@
     overflow-x: auto;
     overflow-y: hidden;
     overflow-anchor: none;
-    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .strip.reordering {
+    cursor: grabbing;
   }
   .strip::-webkit-scrollbar {
-    display: none;
+    height: 5px;
+  }
+  .strip::-webkit-scrollbar-track {
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .strip::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.32);
+  }
+  .strip::-webkit-scrollbar-thumb:hover {
+    background: rgba(251, 113, 133, 0.75);
   }
   .card {
     position: relative;
@@ -619,6 +736,7 @@
     background: rgba(255, 255, 255, 0.09);
     box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
     cursor: grab;
+    touch-action: none;
     transition:
       background 0.12s,
       box-shadow 0.12s,
