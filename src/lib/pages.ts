@@ -1,4 +1,4 @@
-export const ALL_PAGES = ["now", "sound", "today", "pomodoro", "water", "todo", "shelf", "clipboard", "snippets", "shortcuts", "prompter"] as const;
+export const ALL_PAGES = ["now", "sound", "today", "pomodoro", "water", "todo", "shelf", "imagepdf", "clipboard", "snippets", "shortcuts", "prompter"] as const;
 export type PageName = (typeof ALL_PAGES)[number];
 
 export type PageToggles = {
@@ -8,6 +8,7 @@ export type PageToggles = {
   waterEnabled?: boolean;
   todoEnabled?: boolean;
   shelfEnabled?: boolean;
+  imagePdfEnabled?: boolean;
   clipboardEnabled?: boolean;
   shortcutsEnabled?: boolean;
   soundEnabled?: boolean;
@@ -23,6 +24,7 @@ export const PAGE_LABELS: Record<PageName, string> = {
   water: "Minum Air",
   todo: "Catatan To-Do",
   shelf: "Laci File",
+  imagepdf: "Gambar ke PDF",
   clipboard: "Papan Klip",
   shortcuts: "Pintasan",
   sound: "Suara",
@@ -40,6 +42,7 @@ export function getPageLabel(page: PageName): string {
     water: "pages.water",
     todo: "pages.todo",
     shelf: "pages.shelf",
+    imagepdf: "pages.imagePdf",
     clipboard: "pages.clipboard",
     shortcuts: "pages.shortcuts",
     sound: "pages.sound",
@@ -68,6 +71,8 @@ export function filterPages(allPages: readonly PageName[], toggles: PageToggles)
         return toggles.todoEnabled !== false;
       case "shelf":
         return toggles.shelfEnabled !== false;
+      case "imagepdf":
+        return toggles.imagePdfEnabled !== false;
       case "clipboard":
         return toggles.clipboardEnabled !== false;
       case "shortcuts":

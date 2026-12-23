@@ -26,6 +26,8 @@ export interface EventHandlers {
   onHidden?: (hidden: boolean) => void;
   /** The "open the notch" hotkey. */
   onHotkey?: () => void;
+  /** Open a specific page in the notch (e.g. "imagepdf" from the tray or Settings). */
+  onOpenPage?: (page: string) => void;
   /** Keep-awake: 0 off, otherwise when it ends (unix ms; huge = until turned off). */
   onKeepAwake?: (until: number) => void;
   /** Keyboard lock: 0 unlocked, otherwise when it unlocks by itself (unix ms). */
@@ -66,6 +68,7 @@ export async function setupNotchEvents(handlers: EventHandlers): Promise<() => v
     add(listen("monitor-transition-leave", () => handlers.onMonitorLeave?.())),
     add(listen<boolean>("notch-hidden", (e) => handlers.onHidden?.(e.payload))),
     add(listen("notch-hotkey", () => handlers.onHotkey?.())),
+    add(listen<string>("open-page", (e) => handlers.onOpenPage?.(e.payload))),
     add(listen<number>("keep-awake", (e) => handlers.onKeepAwake?.(e.payload))),
     add(listen<number>("keyboard-lock", (e) => handlers.onKeyLock?.(e.payload))),
     add(listen<{ state: string; app?: string; text: string }>("agent", (e) => handlers.onAgent?.(e.payload))),

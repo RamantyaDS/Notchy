@@ -5,6 +5,7 @@
   "windows": ["main", "settings"],
   "permissions": [
     "core:default",
-    "drag:default"
+    "drag:default",
+    "dialog:default"
   ]
 }

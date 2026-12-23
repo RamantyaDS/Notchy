@@ -6,6 +6,7 @@
   import { searchCity, type Place } from "$lib/weather";
   import { calculatePrayerTimes, type PrayerMethod } from "$lib/prayer";
   import { t, setLocale, getLocale, subscribeLocale } from "$lib/i18n";
+  import { normalizeImagePdfSettings, type ImageToPdfSettings } from "$lib/imagePdf";
 
   type City = { name: string; latitude: number; longitude: number };
   type Shortcut = { name: string; action: string; target: string };
@@ -39,6 +40,7 @@
     pomodoroEnabled: boolean;
     todoEnabled: boolean;
     shelfEnabled: boolean;
+    imagePdfEnabled?: boolean;
     clipboardEnabled: boolean;
     shortcutsEnabled: boolean;
     netSpeedIsland: boolean;
@@ -74,7 +76,7 @@
     connectionPeek?: boolean;
     privacyIndicators?: boolean;
     countdowns?: Countdown[];
-
+    imageToPdf?: Partial<ImageToPdfSettings>;
   };
   type Countdown = { name: string; date: string; repeat: string };
   type Key = keyof Settings;
@@ -100,12 +102,13 @@
     | "notifications"
     | "system"
     | "weather"
-    | "prayer";
+    | "prayer"
+    | "imagePdf";
   const SECTIONS: { id: SectionId; color: string; icon: string; words: string }[] = [
     { id: "general", color: "#8e8e93", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z", words: "language bahasa monitor layar screen cursor kursor animation animasi spring" },
     { id: "appearance", color: "#5e5ce6", icon: "M3 7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM8 3v4a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V3", words: "floating melayang minimal ring cincin battery baterai accent aksen glow warna color cpu ram memory memori" },
     { id: "eyes", color: "#1c1c1e", icon: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", words: "mascot maskot eyes mata cursor kursor idle style gaya theme tema anime pixel cat kucing cartoon kartun" },
-    { id: "pages", color: "#0a84ff", icon: "M4 5h16M4 12h16M4 19h10", words: "pages halaman today hari ini pomodoro water air todo shelf clipboard shortcuts sound suara mixer volume snippet teleprompter" },
+    { id: "pages", color: "#0a84ff", icon: "M4 5h16M4 12h16M4 19h10", words: "pages halaman today hari ini pomodoro water air todo shelf imagepdf image pdf gambar clipboard shortcuts sound suara mixer volume snippet teleprompter" },
     { id: "music", color: "#ff375f", icon: "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", words: "music musik lyrics lirik lrclib song lagu swipe geser gesture gestur" },
     { id: "focus", color: "#ff9f0a", icon: "M12 22a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 9v4l2.5 2.5M9 2h6", words: "pomodoro focus fokus break istirahat timer minutes menit eye mata 20-20-20 health kesehatan" },
     { id: "water", color: "#64d2ff", icon: "M12 2.7S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.7 12 2.7z", words: "water air minum glass gelas target reminder pengingat ml" },
@@ -115,7 +118,7 @@
     { id: "system", color: "#636366", icon: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 9h.01M11 9h.01M15 9h.01M7 13h10", words: "keyboard caps lock volume overlay osd bluetooth network jaringan speed kecepatan download upload hotkey tombol pintas script peek claude code agent ai codex aider" },
     { id: "weather", color: "#30b0c7", icon: "M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 1 0 6 16.4M6 19h11.5", words: "weather cuaca city kota location lokasi rain hujan" },
     { id: "prayer", color: "#34d399", icon: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z", words: "azan adhan sholat prayer subuh dzuhur ashar maghrib isya muslim islam jadwal prealert" },
-
+    { id: "imagePdf", color: "#ff6482", icon: "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M9 8.5h.01", words: "image gambar pdf photo foto jpg jpeg png webp bmp convert konversi page halaman kertas paper margin orientasi orientasi quality kualitas filename nama" },
   ];
 
   let section = $state<SectionId>("general");
@@ -183,6 +186,7 @@
     | "waterEnabled"
     | "todoEnabled"
     | "shelfEnabled"
+    | "imagePdfEnabled"
     | "clipboardEnabled"
     | "shortcutsEnabled"
     | "soundEnabled"
@@ -196,6 +200,7 @@
     ["waterEnabled", "pageItems.water"],
     ["todoEnabled", "pageItems.todo"],
     ["shelfEnabled", "pageItems.shelf"],
+    ["imagePdfEnabled", "pageItems.imagePdf"],
     ["clipboardEnabled", "pageItems.clipboard"],
     ["shortcutsEnabled", "pageItems.shortcuts"],
     ["snippetsEnabled", "pageItems.snippets"],
@@ -281,6 +286,17 @@ start "" "notchy://agent?app=MyAgent&state=done"`;
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
+
+  const pdfSettings = $derived(normalizeImagePdfSettings(settings?.imageToPdf));
+  const PDF_MARGINS = [0, 5, 10, 20];
+
+  function editPdf(patch: Partial<ImageToPdfSettings>) {
+    save({ imageToPdf: { ...pdfSettings, ...patch } });
+  }
+
+  async function openImagePdf() {
+    await invoke("open_image_to_pdf").catch(() => {});
+  }
 
   async function save(patch: Partial<Settings> = {}) {
     if (!settings) return;
@@ -845,6 +861,79 @@ start "" "notchy://agent?app=MyAgent&state=done"`;
           </div>
         {/if}
       {/if}
+
+      {#if shows("imagePdf")}
+        <h1>{tr("nav.imagePdf")}</h1>
+        <p class="lead">{tr("s.imagePdfIntro")}</p>
+        <div class="group">
+          <div class="row">
+            {@render row(tr("s.imagePdfOpen"), tr("s.imagePdfOpenDesc"))}
+            <button class="btn primary" onclick={openImagePdf}>{tr("s.imagePdfOpen")}</button>
+          </div>
+        </div>
+        <h2>{tr("pdf.settings")}</h2>
+        <div class="group">
+          <div class="row">
+            {@render row(tr("s.imagePdfPageSize"), tr("s.imagePdfPageSizeDesc"))}
+            <select value={pdfSettings.pageSize} onchange={(e) => editPdf({ pageSize: e.currentTarget.value })}>
+              <option value="A4">{tr("s.imagePdfA4")}</option>
+              <option value="A3">{tr("s.imagePdfA3")}</option>
+              <option value="Letter">{tr("s.imagePdfLetter")}</option>
+              <option value="original">{tr("s.imagePdfOriginal")}</option>
+            </select>
+          </div>
+          <div class="row">
+            {@render row(tr("s.imagePdfOrientation"), tr("s.imagePdfOrientationDesc"))}
+            <select value={pdfSettings.orientation} onchange={(e) => editPdf({ orientation: e.currentTarget.value })}>
+              <option value="auto">{tr("s.imagePdfAuto")}</option>
+              <option value="portrait">{tr("s.imagePdfPortrait")}</option>
+              <option value="landscape">{tr("s.imagePdfLandscape")}</option>
+            </select>
+          </div>
+          <div class="row">
+            {@render row(tr("s.imagePdfScaling"), tr("s.imagePdfScalingDesc"))}
+            <select value={pdfSettings.imageFit} onchange={(e) => editPdf({ imageFit: e.currentTarget.value })}>
+              <option value="contain">{tr("s.imagePdfContain")}</option>
+              <option value="cover">{tr("s.imagePdfCover")}</option>
+              <option value="stretch">{tr("s.imagePdfStretch")}</option>
+            </select>
+          </div>
+          <div class="row">
+            {@render row(tr("s.imagePdfMargin"), tr("s.imagePdfMarginDesc"))}
+            <select value={pdfSettings.margin} onchange={(e) => editPdf({ margin: Number(e.currentTarget.value) })}>
+              {#each PDF_MARGINS as m}<option value={m}>{m} mm</option>{/each}
+            </select>
+          </div>
+        </div>
+        <div class="group">
+          <div class="row">
+            {@render row(tr("s.imagePdfQuality"), tr("s.imagePdfQualityDesc"))}
+            <select value={pdfSettings.quality} onchange={(e) => editPdf({ quality: e.currentTarget.value })}>
+              <option value="high">{tr("s.imagePdfHigh")}</option>
+              <option value="balanced">{tr("s.imagePdfBalanced")}</option>
+              <option value="smaller">{tr("s.imagePdfSmaller")}</option>
+            </select>
+          </div>
+          <div class="row">
+            {@render row(tr("s.imagePdfFilename"), tr("s.imagePdfFilenameDesc"))}
+            <select value={pdfSettings.filenameFormat} onchange={(e) => editPdf({ filenameFormat: e.currentTarget.value })}>
+              <option value="original">{tr("s.imagePdfFilenameOriginal")}</option>
+              <option value="custom">{tr("s.imagePdfFilenameCustom")}</option>
+            </select>
+          </div>
+          {#if pdfSettings.filenameFormat === "custom"}
+            <div class="row" transition:slide={{ duration: 150 }}>
+              {@render row(tr("s.imagePdfCustomName"), "")}
+              <input
+                class="text pdf-name"
+                value={pdfSettings.customFilename}
+                placeholder={tr("s.imagePdfCustomNamePlaceholder")}
+                onchange={(e) => editPdf({ customFilename: e.currentTarget.value })}
+              />
+            </div>
+          {/if}
+        </div>
+      {/if}
     {/if}
   </main>
 
@@ -876,8 +965,8 @@ start "" "notchy://agent?app=MyAgent&state=done"`;
     width: 212px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px 10px;
+    gap: 8px;
+    padding: 12px 10px;
     background: #262628;
     border-right: 1px solid rgba(255, 255, 255, 0.06);
     box-sizing: border-box;
@@ -1088,6 +1177,14 @@ start "" "notchy://agent?app=MyAgent&state=done"`;
   .btn.ghost {
     background: none;
     color: #0a84ff;
+  }
+  .btn.primary {
+    background: #0a84ff;
+    font-weight: 600;
+  }
+  .pdf-name {
+    flex: none;
+    width: 150px;
   }
   .actions {
     display: flex;
